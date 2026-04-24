@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IdeaChain — Blockchain Idea Marketplace (Demo)</title>
+  <meta name="description" content="A simulated decentralized idea marketplace where users can upload, buy and sell ideas on a mock blockchain — built with pure HTML, CSS and JavaScript." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- ethers.js v6 via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════════════════════════
+       IdeaChain — Colorful Glassmorphism Design System
+       ═══════════════════════════════════════════════════════════ */
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --clr-bg:           #0f0c29;
+      --clr-bg-2:         #302b63;
+      --clr-bg-3:         #24243e;
+      --clr-surface:      rgba(20, 20, 45, 0.4);
+      --clr-surface-solid:rgba(30, 25, 60, 0.6);
+      --clr-surface-high: rgba(255, 255, 255, 0.05);
+      --clr-border:       rgba(255, 255, 255, 0.12);
+      --clr-border-hover: rgba(0, 229, 255, 0.5);
+      --clr-primary:      #00d2ff;
+      --clr-primary-light:#3a7bd5;
+      --clr-accent:       #f953c6;
+      --clr-secondary:    #b92b27;
+      --clr-success:      #00b09b;
+      --clr-danger:       #ff416c;
+      --clr-warning:      #fceabb;
+      --grad-primary:   linear-gradient(135deg, var(--clr-primary), var(--clr-primary-light));
+      --grad-accent:    linear-gradient(135deg, var(--clr-bg-2), var(--clr-accent));
+      --grad-card:      linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0.01));
+      --grad-text:      linear-gradient(to right, #00d2ff, #3a7bd5);
+      --clr-text:         #f0f2f5;
+      --clr-text-muted:   #b8c1ec;
+      --clr-text-faint:   #818cab;
+      --space-xs:  4px; --space-sm:  8px; --space-md:  16px;
+      --space-lg:  24px; --space-xl:  40px; --space-2xl: 64px;
+      --radius-sm:  8px; --radius-md:  16px; --radius-lg:  24px; --radius-full: 9999px;
+      --shadow-glow:   0 0 30px rgba(0, 210, 255, 0.4);
+      --shadow-card:   0 15px 35px rgba(0, 0, 0, 0.5);
+      --shadow-btn:    0 8px 25px rgba(0, 210, 255, 0.3);
+      --font-body:     'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display:  'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --transition:        all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      --transition-smooth: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    html { scroll-behavior: smooth; background: var(--clr-bg); }
+    body {
+      font-family: var(--font-body);
+      background: linear-gradient(to right, var(--clr-bg), var(--clr-bg-2), var(--clr-bg-3));
+      color: var(--clr-text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app { min-height: 100vh; position: relative; display: flex; flex-direction: column; }
+
+    .bg-gradient {
+      position: fixed; inset: 0; z-index: 0;
+      background: linear-gradient(120deg, var(--clr-bg), var(--clr-bg-2));
+      pointer-events: none;
+    }
+    .bg-orb {
+      position: absolute; border-radius: 50%; filter: blur(80px);
+      animation: floatOrb 15s ease-in-out infinite alternate; pointer-events: none;
+    }
+    .orb-1 { width: 50vw; height: 50vw; max-width: 600px; max-height: 600px; background: rgba(0,210,255,0.15); top: -10%; left: -10%; }
+    .orb-2 { width: 40vw; height: 40vw; max-width: 500px; max-height: 500px; background: rgba(249,83,198,0.15); bottom: -5%; right: -10%; animation-delay: -5s; }
+    .orb-3 { width: 35vw; height: 35vw; max-width: 400px; max-height: 400px; background: rgba(58,123,213,0.15); top: 40%; left: 30%; animation-delay: -10s; }
+    @keyframes floatOrb {
+      0% { transform: translate(0,0) scale(1); }
+      50% { transform: translate(50px,30px) scale(1.1); }
+      100% { transform: translate(-30px,-50px) scale(0.9); }
+    }
+
+    /* HEADER */
+    .header {
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(25px) saturate(200%);
+      -webkit-backdrop-filter: blur(25px) saturate(200%);
+      background: rgba(15,12,41,0.5);
+      border-bottom: 1px solid var(--clr-border);
+      box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+    }
+    .header-inner {
+      max-width: 1300px; margin: 0 auto; padding: 0 var(--space-lg);
+      height: 75px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo { display: flex; align-items: center; gap: var(--space-sm); text-decoration: none; }
+    .logo-icon { font-size: 1.8rem; filter: drop-shadow(0 0 10px rgba(0,210,255,0.8)); }
+    .logo-text {
+      font-family: var(--font-display); font-size: 1.4rem; font-weight: 800;
+      background: var(--grad-text); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      display: block; line-height: 1.1; letter-spacing: -0.02em;
+    }
+    .logo-sub { font-family: var(--font-body); font-size: 0.7rem; color: var(--clr-text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+
+    /* TAB NAV */
+    .tab-nav { position: relative; z-index: 50; background: rgba(15,12,41,0.3); backdrop-filter: blur(10px); border-bottom: 1px solid var(--clr-border); }
+    .tab-nav-inner { max-width: 1300px; margin: 0 auto; padding: 0 var(--space-lg); display: flex; gap: var(--space-md); overflow-x: auto; scrollbar-width: none; }
+    .tab-nav-inner::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      display: flex; align-items: center; gap: 8px; padding: 16px 8px;
+      background: transparent; border: none; color: var(--clr-text-muted);
+      font-family: var(--font-body); font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; transition: var(--transition); position: relative;
+    }
+    .tab-btn:hover { color: var(--clr-text); text-shadow: 0 0 10px rgba(255,255,255,0.3); }
+    .tab-btn.active { color: #fff; text-shadow: 0 0 15px rgba(0,210,255,0.8); }
+    .tab-btn.active::after {
+      content: ''; position: absolute; bottom: -1px; left: 0; right: 0;
+      height: 3px; background: var(--grad-primary); border-radius: 3px 3px 0 0;
+      box-shadow: 0 0 15px var(--clr-primary);
+    }
+    .tab-icon { font-size: 1rem; opacity: 0.8; }
+    .tab-btn.active .tab-icon { opacity: 1; filter: drop-shadow(0 0 5px var(--clr-primary)); }
+
+    /* MAIN */
+    .main-content { position: relative; z-index: 10; max-width: 1300px; margin: 0 auto; padding: var(--space-xl) var(--space-lg); flex: 1; width: 100%; }
+    .tab-panel { display: none; animation: fadeUpIn 0.5s ease forwards; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeUpIn { 0% { opacity: 0; transform: translateY(20px); } 100% { opacity: 1; transform: translateY(0); } }
+
+    /* GLASS CARD */
+    .glass-card {
+      background: var(--grad-card); backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%); background-color: var(--clr-surface);
+      border: 1px solid var(--clr-border); border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card); transition: var(--transition-smooth);
+    }
+    .glass-card:hover { border-color: var(--clr-border-hover); box-shadow: var(--shadow-card), var(--shadow-glow); }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 20px; border: none; border-radius: var(--radius-full);
+      font-family: var(--font-display); font-weight: 700; font-size: 0.9rem;
+      letter-spacing: 0.02em; cursor: pointer; transition: var(--transition);
+      text-decoration: none; white-space: nowrap; position: relative; overflow: hidden;
+    }
+    .btn::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transition: 0.5s; }
+    .btn:hover::before { left: 100%; }
+    .btn:active { transform: scale(0.95); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
+    .btn--primary { background: var(--grad-primary); color: #fff; box-shadow: var(--shadow-btn); }
+    .btn--primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(0,210,255,0.5); }
+    .btn--secondary { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(5px); }
+    .btn--secondary:hover:not(:disabled) { background: rgba(255,255,255,0.2); border-color: #fff; transform: translateY(-2px); }
+    .btn--danger { background: linear-gradient(135deg, #ff416c, #ff4b2b); color: #fff; box-shadow: 0 8px 25px rgba(255,65,108,0.3); }
+    .btn--danger:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(255,65,108,0.5); }
+    .btn--ghost { background: transparent; color: var(--clr-text-muted); }
+    .btn--ghost:hover:not(:disabled) { color: #fff; background: rgba(255,255,255,0.1); }
+    .btn--sm { padding: 6px 14px; font-size: 0.8rem; }
+
+    /* WALLET */
+    .wallet-address { font-size: 0.85rem; font-family: var(--font-body); color: #fff; background: rgba(255,255,255,0.08); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.15); padding: 8px 14px; border-radius: var(--radius-full); display: flex; align-items: center; gap: 8px; font-weight: 500; }
+    .wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--clr-success); box-shadow: 0 0 8px var(--clr-success); }
+    .wallet-btn { display: flex; align-items: center; gap: 12px; }
+
+    /* FORMS */
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: var(--space-md); }
+    .form-label { font-size: 0.85rem; font-weight: 600; color: var(--clr-text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-input, .form-select, .form-textarea {
+      background: rgba(0,0,0,0.25); border: 1px solid var(--clr-border); border-radius: var(--radius-md);
+      color: #fff; font-family: var(--font-body); font-size: 0.95rem; padding: 12px 16px;
+      transition: var(--transition); outline: none; width: 100%;
+    }
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: var(--clr-primary); background: rgba(0,0,0,0.4);
+      box-shadow: 0 0 15px rgba(0,210,255,0.2), inset 0 0 5px rgba(0,210,255,0.1);
+    }
+    .form-input::placeholder, .form-textarea::placeholder { color: var(--clr-text-faint); }
+    .form-select option { background: var(--clr-bg-2); color: #fff; }
+    .form-textarea { resize: vertical; min-height: 120px; line-height: 1.5; }
+    .price-input-wrapper { position: relative; }
+    .price-symbol { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--clr-text-muted); font-family: var(--font-display); font-weight: 700; }
+    .file-upload-wrapper { width: 100%; }
+    .file-input { display: none; }
+    .file-input-label { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 14px; border: 2px dashed rgba(255,255,255,0.2); border-radius: var(--radius-md); background: rgba(255,255,255,0.03); color: var(--clr-text-muted); font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: var(--transition); }
+    .file-input-label:hover { border-color: var(--clr-primary); background: rgba(0,210,255,0.05); color: #fff; }
+
+    /* SECTION HEADERS */
+    .section-header { margin-bottom: var(--space-xl); }
+    .section-title { font-family: var(--font-display); font-size: 1.8rem; font-weight: 800; background: var(--grad-text); -webkit-background-clip: text; -webkit-text-fill-color: transparent; display: inline-block; margin-bottom: 8px; }
+    .section-subtitle { color: var(--clr-text-muted); font-size: 1rem; }
+    .idea-form { padding: var(--space-xl); }
+
+    /* FILTERS */
+    .filters-bar { display: flex; gap: var(--space-md); margin-bottom: var(--space-lg); flex-wrap: wrap; }
+    .search-input-wrapper { position: relative; flex: 1; min-width: 250px; }
+    .search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 1.1rem; opacity: 0.6; }
+    .search-input { padding-left: 45px; width: 100%; }
+    .sort-select { width: auto; min-width: 180px; }
+    .filter-chip { background: rgba(255,255,255,0.05); backdrop-filter: blur(5px); border: 1px solid rgba(255,255,255,0.1); color: var(--clr-text-muted); padding: 6px 16px; border-radius: var(--radius-full); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: var(--transition); }
+    .filter-chip:hover { background: rgba(0,210,255,0.1); border-color: rgba(0,210,255,0.3); color: #fff; transform: translateY(-2px); }
+    .filter-chip.active { background: var(--grad-primary); color: #fff; border-color: transparent; box-shadow: 0 4px 15px rgba(0,210,255,0.4); }
+
+    /* IDEA GRID & CARD */
+    .ideas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-lg); }
+    .idea-card {
+      background: var(--grad-card); backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%);
+      background-color: var(--clr-surface); border: 1px solid var(--clr-border); border-radius: var(--radius-lg);
+      overflow: hidden; transition: var(--transition-smooth); display: flex; flex-direction: column;
+    }
+    .idea-card:hover { border-color: var(--clr-border-hover); box-shadow: var(--shadow-card), var(--shadow-glow); transform: translateY(-5px); }
+    .idea-card--purchased { border-color: rgba(0,176,155,0.4); box-shadow: 0 0 25px rgba(0,176,155,0.15); }
+    .idea-card__header { padding: var(--space-lg) var(--space-lg) var(--space-md); position: relative; background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, transparent 100%); }
+    .idea-card__badge { position: absolute; top: var(--space-md); right: var(--space-md); padding: 4px 10px; border-radius: var(--radius-full); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; }
+    .idea-card__category { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; color: var(--clr-primary); margin-bottom: 8px; text-transform: uppercase; }
+    .idea-card__title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: #fff; line-height: 1.3; margin-bottom: var(--space-xs); }
+    .idea-card__body { padding: 0 var(--space-lg) var(--space-md); flex: 1; }
+    .idea-card__preview { font-size: 0.9rem; color: var(--clr-text-muted); line-height: 1.6; margin-bottom: var(--space-md); }
+    .idea-card__full { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-sm); padding: var(--space-md); font-size: 0.9rem; color: var(--clr-text); line-height: 1.6; margin-bottom: var(--space-md); box-shadow: inset 0 2px 10px rgba(0,0,0,0.5); }
+    .idea-card__meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.8rem; color: var(--clr-text-faint); margin-bottom: var(--space-md); align-items: center; }
+    .idea-card__creator { font-family: 'Courier New', monospace; color: var(--clr-primary); background: rgba(0,210,255,0.1); padding: 2px 6px; border-radius: 4px; }
+    .idea-card__footer { padding: var(--space-md) var(--space-lg); border-top: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.15); }
+    .idea-card__price { font-family: var(--font-display); font-size: 1.3rem; font-weight: 800; background: var(--grad-text); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .idea-card__actions { display: flex; gap: var(--space-sm); align-items: center; }
+
+    /* STAR RATING */
+    .rating-display { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--clr-text-muted); }
+    .star-rating { display: flex; gap: 3px; }
+    .star { font-size: 1.1rem; cursor: pointer; color: rgba(255,255,255,0.2); transition: var(--transition); }
+    .star.filled { color: #ffd700; filter: drop-shadow(0 0 5px rgba(255,215,0,0.5)); }
+    .star.interactive:hover { transform: scale(1.3); color: #ffd700; }
+
+    /* DASHBOARD */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-lg); margin-bottom: var(--space-xl); }
+    .stat-card {
+      background: rgba(255,255,255,0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1);
+      padding: var(--space-lg); border-radius: var(--radius-lg); display: flex; flex-direction: column;
+      transition: var(--transition); position: relative; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .stat-card:hover { transform: translateY(-5px); background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.2); box-shadow: 0 15px 35px rgba(0,0,0,0.4), 0 0 20px rgba(0,210,255,0.2); }
+    .stat-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--grad, var(--grad-primary)); }
+    .stat-card__icon { font-size: 1.5rem; margin-bottom: var(--space-md); }
+    .stat-card__value { font-family: var(--font-display); font-size: 2.2rem; font-weight: 800; color: #fff; line-height: 1.1; margin-bottom: 4px; letter-spacing: -0.02em; }
+    .stat-card__label { font-size: 0.8rem; color: var(--clr-text-muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
+    .chart-section { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); margin-bottom: var(--space-xl); }
+    @media(max-width: 768px) { .chart-section { grid-template-columns: 1fr; } }
+    .chart-card { padding: var(--space-xl); }
+    .chart-title { font-size: 1.1rem; font-weight: 700; color: #fff; margin-bottom: var(--space-lg); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; }
+    .category-bar { display: grid; grid-template-columns: 100px 1fr 40px; align-items: center; gap: 16px; margin-bottom: 14px; font-size: 0.85rem; }
+    .category-bar__label { color: var(--clr-text-muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .category-bar__track { height: 8px; background: rgba(0,0,0,0.3); border-radius: 4px; overflow: hidden; }
+    .category-bar__fill { height: 100%; border-radius: 4px; transition: width 1s cubic-bezier(0.25,0.8,0.25,1); }
+    .category-bar__count { color: #fff; text-align: right; font-family: var(--font-display); font-weight: 700; }
+
+    /* LEADERBOARD */
+    .leaderboard-list { display: flex; flex-direction: column; gap: 16px; }
+    .lb-item { display: flex; align-items: center; padding: 20px 24px; background: rgba(255,255,255,0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-md); transition: var(--transition); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+    .lb-item:hover { background: rgba(255,255,255,0.06); transform: scale(1.01); border-color: rgba(255,255,255,0.2); }
+    .lb-rank { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; width: 50px; color: var(--clr-text-faint); }
+    .lb-item--top .lb-rank { font-size: 1.8rem; }
+    .lb-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .lb-address { font-family: 'Courier New', monospace; color: #fff; font-size: 1rem; font-weight: 600; }
+    .lb-stats { display: flex; gap: 20px; font-size: 0.8rem; color: var(--clr-text-muted); font-weight: 500; }
+    .lb-rep { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+    .lb-rep-label { font-size: 0.7rem; color: var(--clr-text-faint); letter-spacing: 0.1em; font-weight: 600; }
+
+    /* MISC */
+    .footer { text-align: center; padding: var(--space-xl) var(--space-lg); font-size: 0.8rem; color: var(--clr-text-faint); border-top: 1px solid rgba(255,255,255,0.05); margin-top: auto; background: rgba(0,0,0,0.2); }
+    .connect-prompt { text-align: center; padding: 80px var(--space-lg); max-width: 600px; margin: 40px auto; }
+    .connect-prompt-icon { font-size: 4rem; margin-bottom: var(--space-md); filter: drop-shadow(0 5px 15px rgba(0,210,255,0.4)); }
+    .connect-prompt h2 { font-size: 1.8rem; margin-bottom: 12px; font-weight: 800; font-family: var(--font-display); color: #fff; }
+    .connect-prompt p { color: var(--clr-text-muted); font-size: 1rem; margin-bottom: var(--space-xl); }
+    .empty-state { text-align: center; padding: 80px 20px; }
+    .empty-state__icon { font-size: 3.5rem; margin-bottom: 20px; display: block; filter: grayscale(1) opacity(0.5); }
+    .empty-state__title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; margin-bottom: 12px; color: #fff; }
+    .btn-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    a { color: var(--clr-primary); text-decoration: none; transition: var(--transition); }
+    a:hover { color: #fff; }
+
+    /* TOAST */
+    .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+    .toast {
+      pointer-events: all; min-width: 280px; max-width: 400px;
+      background: rgba(30,20,60,0.95); color: #e0d7ff; border: 1px solid rgba(139,92,246,0.4);
+      backdrop-filter: blur(10px); font-family: var(--font-body); font-size: 0.9rem;
+      padding: 14px 18px; border-radius: var(--radius-md); box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: flex; align-items: center; gap: 10px;
+      animation: toastIn 0.3s ease forwards;
+    }
+    .toast.success { border-color: rgba(0,176,155,0.4); }
+    .toast.error { border-color: rgba(255,65,108,0.4); }
+    @keyframes toastIn { from { opacity: 0; transform: translateX(50px); } to { opacity: 1; transform: translateX(0); } }
+
+    /* Category chips row */
+    .cat-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+
+    /* Responsive */
+    @media(max-width: 640px) {
+      .header-inner { padding: 0 var(--space-md); }
+      .main-content { padding: var(--space-lg) var(--space-md); }
+      .ideas-grid { grid-template-columns: 1fr; }
+      .logo-sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toast-container"></div>
+
+<div class="app">
+  <!-- Animated background -->
+  <div class="bg-gradient">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+    <div class="bg-orb orb-3"></div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">💡</span>
+        <div>
+          <span class="logo-text">IdeaChain [DEMO]</span>
+          <span class="logo-sub">Simulated Blockchain Marketplace</span>
+        </div>
+      </div>
+      <div class="wallet-btn" id="wallet-section">
+        <button id="btn-connect-wallet" class="btn btn--primary" onclick="connectWallet()">🦊 Connect MetaMask</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TAB NAV -->
+  <nav class="tab-nav">
+    <div class="tab-nav-inner">
+      <button id="tab-marketplace" class="tab-btn active" onclick="switchTab('marketplace')">
+        <span class="tab-icon">🛒</span><span>Marketplace</span>
+      </button>
+      <button id="tab-create" class="tab-btn" onclick="switchTab('create')">
+        <span class="tab-icon">💡</span><span>Upload Idea</span>
+      </button>
+      <button id="tab-dashboard" class="tab-btn" onclick="switchTab('dashboard')">
+        <span class="tab-icon">📊</span><span>Dashboard</span>
+      </button>
+      <button id="tab-leaderboard" class="tab-btn" onclick="switchTab('leaderboard')">
+        <span class="tab-icon">🏆</span><span>Leaderboard</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- MARKETPLACE TAB -->
+    <div id="panel-marketplace" class="tab-panel active">
+      <div class="section-header">
+        <h1 class="section-title">🛒 Idea Marketplace</h1>
+        <p class="section-subtitle" id="market-subtitle">Loading ideas...</p>
+      </div>
+      <div class="filters-bar">
+        <div class="search-input-wrapper">
+          <span class="search-icon">🔍</span>
+          <input id="input-search-ideas" class="form-input search-input" placeholder="Search ideas, categories, creators..." oninput="renderMarketplace()" />
+        </div>
+        <select id="select-sort-ideas" class="form-select sort-select" onchange="renderMarketplace()">
+          <option value="newest">Newest First</option>
+          <option value="oldest">Oldest First</option>
+          <option value="price-asc">Price: Low → High</option>
+          <option value="price-desc">Price: High → Low</option>
+          <option value="rating">Top Rated</option>
+          <option value="popular">Most Sold</option>
+        </select>
+      </div>
+      <div class="cat-chips" id="cat-chips"></div>
+      <div id="ideas-grid"></div>
+    </div>
+
+    <!-- CREATE TAB -->
+    <div id="panel-create" class="tab-panel">
+      <div id="create-panel-inner"></div>
+    </div>
+
+    <!-- DASHBOARD TAB -->
+    <div id="panel-dashboard" class="tab-panel">
+      <div class="section-header">
+        <h1 class="section-title">📊 Analytics Dashboard</h1>
+        <p class="section-subtitle">Live marketplace statistics pulled from simulated state.</p>
+      </div>
+      <div id="dashboard-inner"></div>
+    </div>
+
+    <!-- LEADERBOARD TAB -->
+    <div id="panel-leaderboard" class="tab-panel">
+      <div class="section-header">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div>
+            <h1 class="section-title">🏆 Creator Leaderboard</h1>
+            <p class="section-subtitle">Top creators ranked by reputation. +10 per upload · +50 per sale.</p>
+          </div>
+        </div>
+      </div>
+      <div id="leaderboard-inner"></div>
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <p>Built for UI/UX Demonstration Purposes &nbsp;|&nbsp; <strong>No real Blockchain Transactions used.</strong></p>
+  </footer>
+</div>
+
+<script>
+/* ═══════════════ STATE ═══════════════ */
+let account = null;
+let purchasedIds = [];
+let ratedIds = [];
+let activeTab = 'marketplace';
+let activeCat = 'All';
+let uploadingIdea = false;
+let connectingWallet = false;
+let selectedFile = null;
+
+/* ═══════════════ NETWORK CONFIG ═══════════════ */
+const SEPOLIA_CHAIN_ID     = 11155111;
+const SEPOLIA_CHAIN_ID_HEX = '0xaa36a7';
+const SEPOLIA_CHAIN_NAME   = 'Sepolia Testnet';
+const SEPOLIA_PARAMS = {
+  chainId: SEPOLIA_CHAIN_ID_HEX,
+  chainName: SEPOLIA_CHAIN_NAME,
+  nativeCurrency: { name: 'Sepolia Ether', symbol: 'SepoliaETH', decimals: 18 },
+  rpcUrls: ['https://rpc.sepolia.org'],
+  blockExplorerUrls: ['https://sepolia.etherscan.io']
+};
+let _provider = null;
+let _signer   = null;
+let _chainId  = null;
+let _switching = false;
+
+const CATEGORIES = ['All','Technology','Business','Art & Design','Science','Education','Health','Environment','Finance','Entertainment','Other'];
+const CREATE_CATS = ['Technology','Business','Art & Design','Science','Education','Health','Environment','Finance','Entertainment','Other'];
+const CAT_COLORS = { 'Technology':'#06b6d4','Business':'#8b5cf6','Art & Design':'#ec4899','Science':'#10b981','Education':'#f59e0b','Health':'#ef4444','Environment':'#22c55e','Finance':'#a855f7','Entertainment':'#f97316','Other':'#6b7280' };
+const CHART_COLORS = ['#8b5cf6','#06b6d4','#10b981','#f59e0b','#ef4444','#ec4899','#a855f7','#22c55e','#f97316','#6b7280'];
+
+let ideas = [
+  { id:1, creator:'0x3F6e9A32dB8Bc2aB9D9cC9B16Af6b2CdA4f2D1E4', title:'AI Memory Assistant for Alzheimer\'s Patients', previewText:'A wearable AI system that captures audio and video to reconstruct daily memories and faces for patients with cognitive decline.', fullDescription:'Detailed technical plan: Integrates computer vision with an LLM backend to index everyday encounters locally on the edge device to maintain privacy. The app triggers gentle audio prompts to the user via earbuds (e.g., \'This is your daughter, Sarah\'). Fully open-source wearable schematics attached.', ipfsCID:'QmTestHash12345', category:'Health', priceEth:'0.2', rating:4.8, ratingCount:15, soldCount:30, createdAt:Date.now()-10000000 },
+  { id:2, creator:'0x89D24A6b4CcB1B6fAA2625fE562bDD9a23260359', title:'Decentralized Carbon Credit Oracle Network', previewText:'A verified network of IoT sensors deployed in forests that mints carbon credit tokens dynamically based on real-time CO2 absorption data.', fullDescription:'Uses solar-powered LoRaWAN sensors taking continuous atmospheric readings. Data is hashed and placed onto a blockchain oracle module that triggers a smart contract minting ERC-20 carbon tokens. The repository includes firmware code and PCB designs.', ipfsCID:'', category:'Environment', priceEth:'0.5', rating:5.0, ratingCount:42, soldCount:105, createdAt:Date.now()-20000000 },
+  { id:3, creator:'0x4b7f8B27b140A7d13E165d49a3Ce2dcfD3499092', title:'Sideloading SDK for iOS Developers', previewText:'A toolkit outlining a loophole + workflow for distributing enterprise internal iOS apps without MDM or Apple approval.', fullDescription:'Contains undocumented APIs and provisioning profile manipulation techniques that allow any regular Apple ID to distribute to up to 5,000 devices. Includes an executable tool to automate the signing process.', ipfsCID:'QmSecretHash9876', category:'Technology', priceEth:'1.0', rating:3.5, ratingCount:10, soldCount:12, createdAt:Date.now()-3000000 },
+  { id:4, creator:'0x1121d5c7546E89E23DDB98835A1c8551EBAfFdb6', title:'Micro-SaaS Pitch: API for Synthesizing Retro Game Sounds', previewText:'A ready-to-build SaaS idea offering a text-to-sound API specifically trained on 8-bit and 16-bit sound chips (SID, YM2612).', fullDescription:'Market research indicates a strong gap for indie devs needing dynamic retro sound generation. The pack includes the complete trained model architecture, business validation data, and a list of 500 early-access email leads interested in purchasing a subscription.', ipfsCID:'', category:'Business', priceEth:'0.05', rating:4.2, ratingCount:5, soldCount:22, createdAt:Date.now()-5000000 },
+  { id:5, creator:'0x98A19614Bb709849206A4Eb29D5276e0CFe078b1', title:'Quantum Proof Encryption Standard Protocol', previewText:'A post-quantum cryptographic lattice-based algorithm built specifically to wrap around existing Bitcoin wallets.', fullDescription:'Detailed mathematical proofs of a novel Ring-LWE application that can be deployed as an overlay network. Includes the whitepaper draft, initial C++ implementation of the cryptosystem, and vectors of known attacks successfully mitigated.', ipfsCID:'QmQuantum123Hash', category:'Science', priceEth:'0.8', rating:4.9, ratingCount:8, soldCount:50, createdAt:Date.now()-8000000 }
+];
+
+/* ═══════════════ TOAST ═══════════════ */
+function showToast(msg, type='info', icon='ℹ️') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transform='translateX(50px)'; t.style.transition='0.3s'; setTimeout(()=>t.remove(),300); }, 3500);
+}
+
+/* ═══════════════ WALLET (Real MetaMask) ═══════════════ */
+async function switchToSepolia() {
+  try {
+    await window.ethereum.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: SEPOLIA_CHAIN_ID_HEX }]
+    });
+    return 'switched';
+  } catch (err) {
+    if (err.code === 4902 || err.code === -32603) {
+      try {
+        await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [SEPOLIA_PARAMS] });
+        return 'added';
+      } catch (e) {
+        return e.code === 4001 ? 'rejected' : 'error';
+      }
+    }
+    return err.code === 4001 ? 'rejected' : 'error';
+  }
+}
+
+async function connectWallet() {
+  if (!window.ethereum) {
+    showToast('MetaMask not found! Please install it.', 'error', '❌');
+    window.open('https://metamask.io/download/', '_blank');
+    return;
+  }
+  if (connectingWallet) return;
+  connectingWallet = true;
+  renderWallet();
+  try {
+    await window.ethereum.request({ method: 'eth_requestAccounts' });
+    _provider = new ethers.BrowserProvider(window.ethereum);
+    _signer   = await _provider.getSigner();
+    const net = await _provider.getNetwork();
+    _chainId  = Number(net.chainId);
+    account   = await _signer.getAddress();
+
+    if (_chainId !== SEPOLIA_CHAIN_ID) {
+      showToast('Switching to Sepolia…', 'info', '🔄');
+      const result = await switchToSepolia();
+      if (result === 'rejected') {
+        showToast('Switch rejected. Please switch to Sepolia manually.', 'error', '⚠️');
+        connectingWallet = false;
+        renderWallet();
+        return;
+      }
+      if (result === 'error') {
+        showToast('Could not switch network. Try manually in MetaMask.', 'error', '❌');
+        connectingWallet = false;
+        renderWallet();
+        return;
+      }
+      /* MetaMask will fire chainChanged → page reloads → re-hydrates */
+      return;
+    }
+
+    purchasedIds = []; ratedIds = [];
+    showToast(`🦊 Connected: ${account.slice(0,6)}...${account.slice(-4)}`, 'success', '✅');
+    renderAll();
+  } catch (err) {
+    if (err.code === 4001) showToast('Connection rejected.', 'error', '❌');
+    else showToast(err.message || 'Connection failed.', 'error', '❌');
+  } finally {
+    connectingWallet = false;
+    renderWallet();
+  }
+}
+
+async function handleSwitchNetwork() {
+  if (_switching) return;
+  _switching = true;
+  renderWallet();
+  const result = await switchToSepolia();
+  _switching = false;
+  if (result === 'rejected') showToast('Switch rejected. Please switch manually.', 'error', '⚠️');
+  else if (result === 'error') showToast('Could not add Sepolia. Try manually.', 'error', '❌');
+  renderWallet();
+}
+
+function disconnectWallet() {
+  account = null; _provider = null; _signer = null; _chainId = null;
+  purchasedIds = []; ratedIds = [];
+  renderWallet();
+  showToast('Wallet disconnected.', 'info', '👋');
+  renderAll();
+}
+
+function renderWallet() {
+  const sec = document.getElementById('wallet-section');
+  if (!sec) return;
+  if (connectingWallet) {
+    sec.innerHTML = `<button class="btn btn--primary" disabled><span class="btn-spinner"></span> Connecting…</button>`;
+    return;
+  }
+  if (account && _chainId !== SEPOLIA_CHAIN_ID) {
+    sec.innerHTML = `
+      <button class="btn btn--primary" onclick="handleSwitchNetwork()" ${_switching ? 'disabled' : ''}>
+        ${_switching ? '<span class="btn-spinner"></span> Switching…' : '🔄 Switch to Sepolia'}
+      </button>
+      <button class="btn btn--ghost btn--sm" onclick="disconnectWallet()">Disconnect</button>`;
+    return;
+  }
+  if (account) {
+    const short = `${account.slice(0,6)}...${account.slice(-4)}`;
+    sec.innerHTML = `
+      <span class="wallet-address"><span class="wallet-dot"></span> ${short} <span style="font-size:0.65rem;color:#10b981;margin-left:4px">● Sepolia</span></span>
+      <button id="btn-disconnect-wallet" class="btn btn--ghost btn--sm" onclick="disconnectWallet()">Disconnect</button>`;
+    return;
+  }
+  sec.innerHTML = `<button id="btn-connect-wallet" class="btn btn--primary" onclick="connectWallet()">🦊 Connect MetaMask</button>`;
+}
+
+/* ═══════════════ TAB SWITCH ═══════════════ */
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  renderAll();
+}
+
+/* ═══════════════ RENDER ALL ═══════════════ */
+function renderAll() {
+  renderMarketplace();
+  renderCreate();
+  renderDashboard();
+  renderLeaderboard();
+}
+
+/* ═══════════════ MARKETPLACE ═══════════════ */
+function renderMarketplace() {
+  const search = (document.getElementById('input-search-ideas')?.value || '').toLowerCase();
+  const sortBy = document.getElementById('select-sort-ideas')?.value || 'newest';
+
+  // Subtitle
+  document.getElementById('market-subtitle').textContent = `${ideas.length} ideas published.${!account ? ' Connect your wallet to interact.' : ''}`;
+
+  // Category chips
+  const chipsEl = document.getElementById('cat-chips');
+  chipsEl.innerHTML = CATEGORIES.map(cat =>
+    `<button class="filter-chip ${activeCat===cat?'active':''}" onclick="setCategory('${cat}')">${cat}</button>`
+  ).join('');
+
+  // Filter + sort
+  let filtered = [...ideas];
+  if (search) filtered = filtered.filter(i => i.title.toLowerCase().includes(search) || i.previewText.toLowerCase().includes(search) || i.category.toLowerCase().includes(search) || i.creator.toLowerCase().includes(search));
+  if (activeCat !== 'All') filtered = filtered.filter(i => i.category === activeCat);
+  switch(sortBy) {
+    case 'newest':    filtered.sort((a,b)=>b.createdAt-a.createdAt); break;
+    case 'oldest':    filtered.sort((a,b)=>a.createdAt-b.createdAt); break;
+    case 'price-asc': filtered.sort((a,b)=>+a.priceEth-+b.priceEth); break;
+    case 'price-desc':filtered.sort((a,b)=>+b.priceEth-+a.priceEth); break;
+    case 'rating':    filtered.sort((a,b)=>b.rating-a.rating); break;
+    case 'popular':   filtered.sort((a,b)=>b.soldCount-a.soldCount); break;
+  }
+
+  const grid = document.getElementById('ideas-grid');
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-state glass-card">
+      <span class="empty-state__icon">${ideas.length===0?'🌌':'🔍'}</span>
+      <h2 class="empty-state__title">${ideas.length===0?'No ideas yet!':'No results found'}</h2>
+      <p style="color:var(--clr-text-muted);margin-bottom:20px">${ideas.length===0?'Be the first to publish an idea!':'Try adjusting your search or category filter.'}</p>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = `<div class="ideas-grid">${filtered.map(idea=>ideaCardHTML(idea)).join('')}</div>`;
+}
+
+function setCategory(cat) { activeCat = cat; renderMarketplace(); }
+
+function ideaCardHTML(idea) {
+  const isPurchased = purchasedIds.includes(idea.id);
+  const isRated = ratedIds.includes(idea.id);
+  const isOwn = account && idea.creator.toLowerCase() === account.toLowerCase();
+  const catColor = CAT_COLORS[idea.category] || '#6b7280';
+  const dateStr = new Date(idea.createdAt).toLocaleDateString();
+
+  let badgeStyle, badgeLabel;
+  if (isOwn) { badgeStyle='background:rgba(245,158,11,0.2);color:#fbbf24;border:1px solid rgba(245,158,11,0.3)'; badgeLabel='Your Idea'; }
+  else if (isPurchased) { badgeStyle='background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.3)'; badgeLabel='✅ Unlocked'; }
+  else { badgeStyle='background:rgba(139,92,246,0.15);color:#a78bfa;border:1px solid rgba(139,92,246,0.3)'; badgeLabel='🔒 Locked'; }
+
+  const stars = [1,2,3,4,5].map(s=>`<span class="star ${s<=Math.round(idea.rating)?'filled':''}"">★</span>`).join('');
+  const ratingScore = idea.rating>0 ? idea.rating.toFixed(1) : '—';
+
+  let bodyExtra = '';
+  if (!isPurchased && !isOwn && account) {
+    bodyExtra = `<div style="filter:blur(6px);opacity:0.4;margin-top:15px;pointer-events:none;user-select:none;font-size:0.9rem;color:var(--clr-text-muted)">Lorem ipsum dolor sit amet consectetur adipiscing elit. Sed non risus suspendisse lectus tortor dignissim sit amet.</div>`;
+  }
+
+  let actions = '';
+  if (isPurchased || isOwn) {
+    actions += `<button class="btn btn--secondary btn--sm" onclick="toggleFull(${idea.id})">🔓 View Full</button>`;
+  }
+  if (!isPurchased && !isOwn && account) {
+    actions += `<button id="btn-buy-${idea.id}" class="btn btn--primary btn--sm" onclick="buyIdea(${idea.id})">💸 Buy ${idea.priceEth} ETH</button>`;
+  }
+  if (isOwn && idea.soldCount === 0) {
+    actions += `<button id="btn-delete-${idea.id}" class="btn btn--danger btn--sm" onclick="deleteIdea(${idea.id})" title="Delete idea">🗑️</button>`;
+  }
+  if (!account && !isOwn) {
+    actions += `<span style="font-size:0.78rem;color:var(--clr-text-faint)">Connect wallet to buy</span>`;
+  }
+
+  let ratingPicker = '';
+  if (isPurchased && !isOwn && !isRated) {
+    ratingPicker = `<div style="margin-bottom:12px"><div style="font-size:0.75rem;color:var(--clr-text-muted);margin-bottom:6px">Rate this idea:</div>
+      <div class="star-rating">${[1,2,3,4,5].map(s=>`<span class="star interactive" onmouseover="hoverStar(this,${s})" onmouseout="unhoverStar(this,${s})" onclick="rateIdea(${idea.id},${s})" title="Rate ${s} star">★</span>`).join('')}</div></div>`;
+  }
+  if (isRated) {
+    ratingPicker = `<div style="font-size:0.75rem;color:#34d399;margin-bottom:12px">⭐ You rated this idea</div>`;
+  }
+
+  return `
+  <div class="idea-card ${isPurchased||isOwn?'idea-card--purchased':''}" id="card-${idea.id}">
+    <div class="idea-card__header">
+      <div class="idea-card__badge" style="${badgeStyle};font-size:0.7rem;padding:3px 10px;border-radius:9999px;font-weight:700;position:absolute;top:16px;right:16px">${badgeLabel}</div>
+      <div class="idea-card__category" style="color:${catColor}">${idea.category}</div>
+      <h3 class="idea-card__title">${idea.title}</h3>
+      <div class="rating-display">
+        <div class="star-rating">${stars}</div>
+        <span style="font-size:0.8rem;color:var(--clr-text-muted)">${ratingScore}</span>
+        <span style="font-size:0.74rem;color:var(--clr-text-faint)">(${idea.ratingCount})</span>
+      </div>
+    </div>
+    <div class="idea-card__body">
+      <p class="idea-card__preview">${idea.previewText}</p>
+      ${bodyExtra}
+      <div id="full-content-${idea.id}" style="display:none" class="idea-card__full">
+        <div style="font-size:0.72rem;color:#34d399;font-weight:700;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.06em">🔓 Full Idea Content</div>
+        <p style="white-space:pre-wrap">${idea.fullDescription}</p>
+        ${idea.ipfsCID ? `<div style="margin-top:12px"><button type="button" onclick="showToast('Mock IPFS Download triggered!','info','📎')" style="background:none;border:none;padding:0;cursor:pointer;color:var(--clr-primary);font-family:var(--font-body);font-size:0.9rem">📎 Download Attached File (Mock IPFS)</button></div>` : ''}
+      </div>
+      <div class="idea-card__meta">
+        <span>👤 <span class="idea-card__creator">${idea.creator.slice(0,6)}...${idea.creator.slice(-4)}</span></span>
+        <span>📅 ${dateStr}</span>
+        <span>🛒 ${idea.soldCount} sold</span>
+      </div>
+      ${ratingPicker}
+    </div>
+    <div class="idea-card__footer">
+      <div class="idea-card__price">${idea.priceEth} ETH</div>
+      <div class="idea-card__actions">${actions}</div>
+    </div>
+  </div>`;
+}
+
+function toggleFull(id) {
+  const el = document.getElementById(`full-content-${id}`);
+  if (!el) return;
+  const btn = el.closest('.idea-card').querySelector('.btn--secondary');
+  if (el.style.display === 'none') { el.style.display='block'; if(btn) btn.textContent='🔼 Hide'; }
+  else { el.style.display='none'; if(btn) btn.textContent='🔓 View Full'; }
+}
+
+function hoverStar(el, val) {
+  const parent = el.parentElement;
+  parent.querySelectorAll('.star').forEach((s,i) => s.classList.toggle('filled', i<val));
+}
+function unhoverStar(el, val) { /* stars re-render on next renderMarketplace */ }
+
+function buyIdea(id) {
+  if (!account) { showToast('Connect your simulated wallet first!', 'error','❌'); return; }
+  const btn = document.getElementById(`btn-buy-${id}`);
+  if (btn) { btn.disabled=true; btn.innerHTML='<span class="btn-spinner"></span> Buying...'; }
+  showToast('💸 Initiating mock purchase...', 'info','💸');
+  setTimeout(() => {
+    showToast('⏳ Waiting for virtual confirmation...', 'info','⏳');
+    setTimeout(() => {
+      purchasedIds.push(id);
+      const idea = ideas.find(i=>i.id===id);
+      if (idea) idea.soldCount++;
+      showToast('Transaction Successful! 🎉', 'success','✅');
+      renderAll();
+    }, 1500);
+  }, 1000);
+}
+
+function deleteIdea(id) {
+  if (!confirm('Are you sure you want to delete this idea? This cannot be undone.')) return;
+  ideas = ideas.filter(i=>i.id!==id);
+  showToast('Idea removed from local state.','success','🗑️');
+  renderAll();
+}
+
+function rateIdea(id, val) {
+  ratedIds.push(id);
+  const idea = ideas.find(i=>i.id===id);
+  if (idea) {
+    const total = (idea.rating * idea.ratingCount) + val;
+    idea.ratingCount++;
+    idea.rating = total / idea.ratingCount;
+  }
+  showToast('⭐ Rating submitted!', 'success','⭐');
+  renderAll();
+}
+
+/* ═══════════════ CREATE ═══════════════ */
+function renderCreate() {
+  const el = document.getElementById('create-panel-inner');
+  if (!account) {
+    el.innerHTML = `<div class="connect-prompt glass-card">
+      <div class="connect-prompt-icon">🔐</div>
+      <h2>Connect Your Wallet</h2>
+      <p>You need to connect to upload an idea to the marketplace.</p>
+      <button class="btn btn--primary" onclick="connectWallet()">Connect Simulated Wallet</button>
+    </div>`;
+    return;
+  }
+  el.innerHTML = `
+  <div class="glass-card">
+    <div class="section-header" style="margin-bottom:var(--space-md);text-align:left;padding:var(--space-xl) var(--space-xl) 0">
+      <h2 class="section-title">💡 Upload a New Idea</h2>
+      <p class="section-subtitle">Immortalize your concept (Simulated Demo Version). Full details are hidden from buyers until they purchase.</p>
+    </div>
+    <form class="idea-form" onsubmit="submitIdea(event)">
+      <div style="display:flex;gap:var(--space-md);flex-wrap:wrap">
+        <div class="form-group" style="flex:2;min-width:250px">
+          <label class="form-label">Idea Title <span style="color:#ef4444">*</span></label>
+          <input id="input-title" class="form-input" name="title" placeholder="e.g. Decentralized Carbon Credit Oracle" />
+        </div>
+        <div class="form-group" style="flex:1;min-width:150px">
+          <label class="form-label">Category <span style="color:#ef4444">*</span></label>
+          <select id="select-category" class="form-select" name="category">
+            ${CREATE_CATS.map(c=>`<option value="${c}">${c}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Public Preview <span style="color:#ef4444">*</span> <span style="font-size:0.75rem;color:var(--clr-text-faint);margin-left:8px;font-weight:400">Everyone can see this. Max 200 chars.</span></label>
+        <textarea id="input-preview" class="form-input" name="previewText" rows="2" placeholder="A short, catchy description..." maxlength="200" oninput="updateCharCount()"></textarea>
+        <div id="char-count" style="text-align:right;font-size:0.7rem;margin-top:4px;color:var(--clr-text-faint)">0/200</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Full Secret Description <span style="color:#ef4444">*</span> <span style="font-size:0.75rem;color:var(--clr-text-faint);margin-left:8px;font-weight:400">Hidden until purchased.</span></label>
+        <textarea id="input-full-desc" class="form-input" name="fullDescription" rows="5" placeholder="Write the complete technical blueprint, business plan, or exact methodology here..."></textarea>
+      </div>
+      <div style="display:flex;gap:var(--space-md);flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="flex:2;min-width:250px;margin-bottom:0">
+          <label class="form-label">Attach Supporting File (Mock IPFS)</label>
+          <div class="file-upload-wrapper">
+            <input type="file" id="ipfs-file" class="file-input" onchange="handleFile(this)" accept=".pdf,.png,.jpg,.jpeg,.zip,.docx" />
+            <label for="ipfs-file" class="file-input-label">
+              <span style="font-size:1.2rem">📄</span>
+              <span id="file-label-text">Choose a file or drag & drop</span>
+            </label>
+          </div>
+          <div id="file-ready-msg" style="display:none;font-size:0.75rem;color:#34d399;margin-top:6px;font-weight:600"></div>
+        </div>
+        <div class="form-group" style="flex:1;min-width:150px;margin-bottom:0">
+          <label class="form-label">Price (ETH) <span style="color:#ef4444">*</span></label>
+          <div class="price-input-wrapper">
+            <span class="price-symbol">Ξ</span>
+            <input id="input-price" type="number" step="0.001" min="0" class="form-input" style="padding-left:40px" name="price" placeholder="0.1" />
+          </div>
+        </div>
+      </div>
+      <hr style="border:0;border-bottom:1px solid rgba(255,255,255,0.1);margin:var(--space-lg) 0" />
+      <div style="display:flex;justify-content:flex-end;gap:10px">
+        <button type="button" class="btn btn--secondary" onclick="clearForm()">Clear Form</button>
+        <button id="btn-submit-idea" type="submit" class="btn btn--primary" style="min-width:160px">🚀 Publish Idea</button>
+      </div>
+    </form>
+  </div>`;
+}
+
+function updateCharCount() {
+  const v = document.getElementById('input-preview')?.value || '';
+  const el = document.getElementById('char-count');
+  if (el) { el.textContent = `${v.length}/200`; el.style.color = v.length===200?'#ef4444':'var(--clr-text-faint)'; }
+}
+
+function handleFile(input) {
+  selectedFile = input.files[0] || null;
+  const lbl = document.getElementById('file-label-text');
+  const msg = document.getElementById('file-ready-msg');
+  if (selectedFile && lbl && msg) { lbl.textContent=selectedFile.name; msg.style.display='block'; msg.textContent=`✓ ${selectedFile.name} ready to attach`; }
+}
+
+function clearForm() {
+  ['input-title','input-preview','input-full-desc','input-price'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  const cat = document.getElementById('select-category'); if(cat) cat.value='Technology';
+  selectedFile=null;
+  const lbl=document.getElementById('file-label-text'); if(lbl) lbl.textContent='Choose a file or drag & drop';
+  const msg=document.getElementById('file-ready-msg'); if(msg) msg.style.display='none';
+  updateCharCount();
+}
+
+function submitIdea(e) {
+  e.preventDefault();
+  if (uploadingIdea) return;
+  const title = document.getElementById('input-title')?.value?.trim();
+  const previewText = document.getElementById('input-preview')?.value?.trim();
+  const fullDescription = document.getElementById('input-full-desc')?.value?.trim();
+  const category = document.getElementById('select-category')?.value;
+  const price = document.getElementById('input-price')?.value;
+  if (!title||!previewText||!fullDescription||!price||!category) { showToast('Please fill in all required fields.','error','❌'); return; }
+  if (parseFloat(price)<=0) { showToast('Price must be greater than zero.','error','❌'); return; }
+  if (previewText.length>200) { showToast('Preview text is too long (max 200 chars).','error','❌'); return; }
+
+  uploadingIdea=true;
+  const btn=document.getElementById('btn-submit-idea');
+  if(btn){ btn.disabled=true; btn.innerHTML='<span class="btn-spinner"></span> Processing...'; }
+  showToast('Uploading files to Mock IPFS...','info','📦');
+  setTimeout(()=>{
+    showToast('Simulating Blockchain Transaction...','info','⛓️');
+    setTimeout(()=>{
+      const newIdea = {
+        id: Date.now(), creator: account, title, previewText, fullDescription,
+        ipfsCID: selectedFile ? 'QmSimulatedFakeHashABCD123456' : '',
+        category, priceEth: price, rating:0, ratingCount:0, soldCount:0, createdAt:Date.now()
+      };
+      ideas.unshift(newIdea);
+      showToast('Idea uploaded successfully! (+10 pts)','success','🚀');
+      uploadingIdea=false;
+      selectedFile=null;
+      switchTab('marketplace');
+    },1500);
+  },1500);
+}
+
+/* ═══════════════ DASHBOARD ═══════════════ */
+function renderDashboard() {
+  const totalIdeas = ideas.length;
+  const totalSales = ideas.reduce((s,i)=>s+i.soldCount,0);
+  const ratedIdeasArr = ideas.filter(i=>i.ratingCount>0);
+  const avgRating = ratedIdeasArr.length>0 ? (ratedIdeasArr.reduce((s,i)=>s+i.rating,0)/ratedIdeasArr.length).toFixed(2) : '—';
+  const totalVolume = ideas.reduce((s,i)=>s+parseFloat(i.priceEth)*i.soldCount,0);
+
+  const catMap={};
+  ideas.forEach(i=>{ catMap[i.category]=(catMap[i.category]||0)+1; });
+  const categories=Object.entries(catMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const maxCat=categories[0]?.[1]||1;
+
+  const topRated=[...ideas].filter(i=>i.ratingCount>0).sort((a,b)=>b.rating-a.rating||b.ratingCount-a.ratingCount).slice(0,5);
+  const mostPopular=[...ideas].sort((a,b)=>b.soldCount-a.soldCount).slice(0,5);
+  const myIdeas = account ? ideas.filter(i=>i.creator.toLowerCase()===account.toLowerCase()) : [];
+  const myEarnings = myIdeas.reduce((s,i)=>s+parseFloat(i.priceEth)*i.soldCount*0.975,0);
+
+  let statsCards = `
+    <div class="stat-card" style="--grad:linear-gradient(135deg,#8b5cf6,#a78bfa)"><span class="stat-card__icon">💡</span><div class="stat-card__value">${totalIdeas}</div><div class="stat-card__label">Total Ideas</div></div>
+    <div class="stat-card" style="--grad:linear-gradient(135deg,#06b6d4,#0ea5e9)"><span class="stat-card__icon">🛒</span><div class="stat-card__value">${totalSales}</div><div class="stat-card__label">Total Sales</div></div>
+    <div class="stat-card" style="--grad:linear-gradient(135deg,#f59e0b,#d97706)"><span class="stat-card__icon">⭐</span><div class="stat-card__value">${avgRating}</div><div class="stat-card__label">Avg Rating</div></div>
+    <div class="stat-card" style="--grad:linear-gradient(135deg,#10b981,#059669)"><span class="stat-card__icon">💎</span><div class="stat-card__value">${totalVolume>0?totalVolume.toFixed(3)+' Ξ':'0 Ξ'}</div><div class="stat-card__label">Total Volume</div></div>
+    ${account?`
+    <div class="stat-card" style="--grad:linear-gradient(135deg,#ec4899,#db2777)"><span class="stat-card__icon">📤</span><div class="stat-card__value">${myIdeas.length}</div><div class="stat-card__label">My Uploads</div></div>
+    <div class="stat-card" style="--grad:linear-gradient(135deg,#a855f7,#9333ea)"><span class="stat-card__icon">💰</span><div class="stat-card__value">${myEarnings>0?myEarnings.toFixed(4)+' Ξ':'0 Ξ'}</div><div class="stat-card__label">My Earnings</div></div>`:''}
+  `;
+
+  const catBars = categories.map(([cat,count],i)=>`
+    <div class="category-bar">
+      <span class="category-bar__label" title="${cat}">${cat}</span>
+      <div class="category-bar__track"><div class="category-bar__fill" style="width:${(count/maxCat)*100}%;background:${CHART_COLORS[i%CHART_COLORS.length]}"></div></div>
+      <span class="category-bar__count">${count}</span>
+    </div>`).join('');
+
+  const popularList = mostPopular.map((idea,i)=>`
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--radius-sm);background:rgba(255,255,255,0.03);border:1px solid var(--clr-border)">
+      <span style="font-family:var(--font-display);font-weight:800;font-size:1.1rem;width:28px;text-align:center;color:${i===0?'#fbbf24':i===1?'#9ca3af':'var(--clr-text-faint)'}">
+        #${i+1}
+      </span>
+      <div style="flex:1;overflow:hidden"><div style="font-weight:600;font-size:0.875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${idea.title}</div><div style="font-size:0.75rem;color:var(--clr-text-muted)">${idea.priceEth} ETH · ${idea.category}</div></div>
+      <span style="font-family:var(--font-display);font-weight:700;color:#10b981;font-size:0.9rem">${idea.soldCount} sold</span>
+    </div>`).join('');
+
+  const topRatedCards = topRated.map(idea=>`
+    <div style="padding:14px 16px;border-radius:var(--radius-md);background:rgba(255,255,255,0.03);border:1px solid var(--clr-border)">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <div style="font-weight:600;font-size:0.875rem;flex:1;padding-right:8px">${idea.title}</div>
+        <span style="display:flex;align-items:center;gap:4px;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.3);border-radius:9999px;padding:2px 10px;font-size:0.82rem;font-weight:700;color:#fbbf24;white-space:nowrap">★ ${idea.rating.toFixed(1)}</span>
+      </div>
+      <div style="display:flex;gap:12px;font-size:0.75rem;color:var(--clr-text-muted)"><span>${idea.category}</span><span>${idea.priceEth} ETH</span><span>${idea.ratingCount} ratings</span></div>
+    </div>`).join('');
+
+  let myIdeasTable = '';
+  if (account && myIdeas.length>0) {
+    myIdeasTable = `<div class="glass-card" style="padding:var(--space-lg);margin-top:24px">
+      <div class="chart-title">📝 My Published Ideas</div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.875rem"><thead><tr style="border-bottom:1px solid var(--clr-border)">
+        ${['Title','Category','Price','Sales','Rating','Earnings'].map(h=>`<th style="text-align:left;padding:10px 12px;color:var(--clr-text-muted);font-weight:600;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em">${h}</th>`).join('')}
+      </tr></thead><tbody>
+        ${myIdeas.map(idea=>`<tr style="border-bottom:1px solid var(--clr-border)">
+          <td style="padding:12px">${idea.title.length>30?idea.title.slice(0,30)+'…':idea.title}</td>
+          <td style="padding:12px;color:var(--clr-text-muted)">${idea.category}</td>
+          <td style="padding:12px">${idea.priceEth} Ξ</td>
+          <td style="padding:12px;color:#10b981;font-weight:600">${idea.soldCount}</td>
+          <td style="padding:12px;color:#fbbf24">${idea.rating>0?'★ '+idea.rating.toFixed(1):'—'}</td>
+          <td style="padding:12px;color:#a78bfa;font-weight:700">${(parseFloat(idea.priceEth)*idea.soldCount*0.975).toFixed(4)} Ξ</td>
+        </tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+
+  document.getElementById('dashboard-inner').innerHTML = `
+    <div class="stats-grid">${statsCards}</div>
+    <div class="chart-section">
+      <div class="glass-card chart-card"><div class="chart-title">📂 Ideas by Category</div>${categories.length===0?'<p style="color:var(--clr-text-faint);font-size:0.875rem">No data yet.</p>':catBars}</div>
+      <div class="glass-card chart-card"><div class="chart-title">🔥 Most Sold Ideas</div>${mostPopular.length===0?'<p style="color:var(--clr-text-faint);font-size:0.875rem">No sales yet.</p>':`<div style="display:flex;flex-direction:column;gap:12px">${popularList}</div>`}</div>
+    </div>
+    <div class="glass-card" style="padding:var(--space-lg)">
+      <div class="chart-title">⭐ Top Rated Ideas</div>
+      ${topRated.length===0?'<p style="color:var(--clr-text-faint);font-size:0.875rem">No ratings yet. Buy an idea and rate it!</p>':`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">${topRatedCards}</div>`}
+    </div>
+    ${myIdeasTable}`;
+}
+
+/* ═══════════════ LEADERBOARD ═══════════════ */
+function computeLeaderboard() {
+  const creatorMap={};
+  ideas.forEach(idea=>{
+    if(!creatorMap[idea.creator]) creatorMap[idea.creator]={uploads:0,sales:0,earned:0};
+    creatorMap[idea.creator].uploads++;
+    creatorMap[idea.creator].sales+=idea.soldCount;
+    creatorMap[idea.creator].earned+=parseFloat(idea.priceEth)*idea.soldCount;
+  });
+  return Object.entries(creatorMap).map(([address,stats])=>({address,...stats,reputation:stats.uploads*10+stats.sales*50})).sort((a,b)=>b.reputation-a.reputation);
+}
+
+function renderLeaderboard() {
+  const lb = computeLeaderboard();
+  const el = document.getElementById('leaderboard-inner');
+
+  let html = `<div class="glass-card" style="padding:var(--space-md) var(--space-lg);margin-bottom:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center">
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:1.3rem">📤</span><div><div style="font-weight:700;font-size:0.9rem">+10 pts</div><div style="font-size:0.75rem;color:var(--clr-text-muted)">Per upload</div></div></div>
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:1.3rem">💸</span><div><div style="font-weight:700;font-size:0.9rem">+50 pts</div><div style="font-size:0.75rem;color:var(--clr-text-muted)">Per sale</div></div></div>
+    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:1.3rem">🗑️</span><div><div style="font-weight:700;font-size:0.9rem">-10 pts</div><div style="font-size:0.75rem;color:var(--clr-text-muted)">Per deletion</div></div></div>
+    ${account?`<div style="margin-left:auto;text-align:right"><div style="font-size:0.75rem;color:var(--clr-text-muted)">Your address</div><div style="font-family:'Courier New',monospace;font-size:0.8rem;color:var(--clr-primary-light)">${account.slice(0,10)}...${account.slice(-6)}</div></div>`:''}
+  </div>`;
+
+  if (lb.length===0) {
+    html += `<div class="empty-state glass-card"><span class="empty-state__icon">🏆</span><h2 class="empty-state__title">No creators yet</h2><p style="color:var(--clr-text-muted)">Upload an idea to appear on the leaderboard!</p></div>`;
+    el.innerHTML=html; return;
+  }
+
+  // Podium (top 3)
+  if (lb.length>=3) {
+    const podiumColors = {
+      1:{border:'rgba(245,158,11,0.5)',bg:'rgba(245,158,11,0.08)',text:'#fbbf24'},
+      2:{border:'rgba(156,163,175,0.4)',bg:'rgba(156,163,175,0.06)',text:'#9ca3af'},
+      3:{border:'rgba(180,120,60,0.4)',bg:'rgba(180,120,60,0.06)',text:'#b47840'}
+    };
+    const podiumCard=(rank,creator)=>{
+      const isMe=account&&creator.address.toLowerCase()===account.toLowerCase();
+      const s=podiumColors[rank];
+      const medals={1:'🥇',2:'🥈',3:'🥉'};
+      return `<div style="padding:20px;border-radius:var(--radius-lg);border:1px solid ${s.border};background:${s.bg};backdrop-filter:blur(12px);text-align:center;${rank===1?'box-shadow:0 0 30px '+s.border+', 0 8px 30px rgba(0,0,0,0.4)':'margin-top:24px;box-shadow:0 4px 20px rgba(0,0,0,0.3)'}">
+        <div style="font-size:${rank===1?'3rem':'2.2rem'};margin-bottom:8px">${medals[rank]}</div>
+        <div style="font-family:var(--font-display);font-weight:800;font-size:${rank===1?'1.6rem':'1.3rem'};color:${s.text};margin-bottom:4px">${creator.reputation}</div>
+        <div style="font-size:0.7rem;color:var(--clr-text-muted);margin-bottom:8px">REP SCORE</div>
+        <div style="font-family:'Courier New',monospace;font-size:0.72rem;color:${isMe?'#a78bfa':'var(--clr-text-muted)'}">${creator.address.slice(0,8)}...</div>
+        ${isMe?`<div style="margin-top:6px;font-size:0.68rem;color:#a78bfa;font-weight:700">← You!</div>`:''}
+        <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <span style="font-size:0.7rem;color:var(--clr-text-muted);background:rgba(255,255,255,0.05);padding:2px 8px;border-radius:9999px;border:1px solid var(--clr-border)">📤 ${creator.uploads}</span>
+          <span style="font-size:0.7rem;color:var(--clr-text-muted);background:rgba(255,255,255,0.05);padding:2px 8px;border-radius:9999px;border:1px solid var(--clr-border)">🛒 ${creator.sales}</span>
+        </div>
+      </div>`;
+    };
+    html += `<div style="display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:16px;margin-bottom:32px;align-items:end">
+      ${podiumCard(2,lb[1])}${podiumCard(1,lb[0])}${podiumCard(3,lb[2])}
+    </div>`;
+  }
+
+  const medals=['🥇','🥈','🥉'];
+  const repGradients=[
+    'linear-gradient(135deg,#f59e0b,#d97706)',
+    'linear-gradient(135deg,#9ca3af,#6b7280)',
+    'linear-gradient(135deg,#b47840,#92400e)',
+    'var(--grad-primary)'
+  ];
+  html += `<div class="leaderboard-list">${lb.map((creator,i)=>{
+    const isMe=account&&creator.address.toLowerCase()===account.toLowerCase();
+    return `<div id="lb-item-${i+1}" class="lb-item ${i<3?'lb-item--top':''}" style="${isMe?'border-color:rgba(139,92,246,0.5);background:rgba(139,92,246,0.08);box-shadow:0 0 20px rgba(139,92,246,0.15)':''}">
+      <div class="lb-rank">${i<3?medals[i]:'#'+(i+1)}</div>
+      <div class="lb-info">
+        <div class="lb-address">${creator.address.slice(0,10)}...${creator.address.slice(-6)}
+          ${isMe?`<span style="margin-left:8px;font-size:0.7rem;background:rgba(139,92,246,0.2);color:#a78bfa;padding:2px 8px;border-radius:9999px;border:1px solid rgba(139,92,246,0.3);font-family:Inter,sans-serif">You</span>`:''}
+        </div>
+        <div class="lb-stats"><span>📤 ${creator.uploads} uploads</span><span>🛒 ${creator.sales} sales</span><span>💰 ${parseFloat(creator.earned).toFixed(4)} ETH earned</span></div>
+      </div>
+      <div class="lb-rep">
+        <span style="background:${repGradients[Math.min(i,3)]};-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;font-family:Space Grotesk,sans-serif;font-weight:800;font-size:1.1rem">${creator.reputation}</span>
+        <span class="lb-rep-label">REP SCORE</span>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+
+  el.innerHTML=html;
+}
+
+/* ═══════════════ METAMASK EVENT LISTENERS ═══════════════ */
+if (window.ethereum) {
+  window.ethereum.on('accountsChanged', async (accounts) => {
+    if (!accounts.length) { disconnectWallet(); return; }
+    try {
+      _provider = new ethers.BrowserProvider(window.ethereum);
+      _signer   = await _provider.getSigner();
+      account   = await _signer.getAddress();
+      renderWallet();
+      showToast('Account switched', 'info', '🔄');
+      renderAll();
+    } catch (_) {}
+  });
+  window.ethereum.on('chainChanged', () => window.location.reload());
+
+  /* Auto-connect silently if previously approved */
+  (async () => {
+    try {
+      const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+      if (!accounts.length) return;
+      _provider = new ethers.BrowserProvider(window.ethereum);
+      _signer   = await _provider.getSigner();
+      const net = await _provider.getNetwork();
+      _chainId  = Number(net.chainId);
+      account   = await _signer.getAddress();
+      if (_chainId !== SEPOLIA_CHAIN_ID) {
+        showToast('Wrong network — click "Switch to Sepolia" to continue.', 'error', '⚠️');
+      }
+      renderWallet();
+      renderAll();
+    } catch (_) {}
+  })();
+}
+
+/* ═══════════════ INIT ═══════════════ */
+renderAll();
+</script>
+</body>
+</html>
